@@ -1,0 +1,456 @@
+openapi: 3.0.3
+info:
+  title: LaporFasilitas API
+  version: 1.0.0
+  description: >
+    Kontrak API terpadu untuk sistem pelaporan kerusakan fasilitas kampus
+    (facility-service, ticket-service, dan notification-service).
+
+servers:
+  - url: http://localhost:3001
+    description: Facility & Auth Service (Service A)
+  - url: http://localhost:3002
+    description: Ticket Service (Service B)
+  - url: http://localhost:3003
+    description: Notification Service (Service C)
+
+tags:
+  - name: Auth
+    description: Autentikasi pengguna dan penerbitan JWT
+  - name: Facilities
+    description: Manajemen data fasilitas kampus (facility-service)
+  - name: Tickets
+    description: Manajemen tiket laporan kerusakan (ticket-service)
+  - name: Notifications
+    description: Riwayat notifikasi penyelesaian tiket (notification-service)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Token JWT HS256 dengan klaim payload: sub, username, role (user | admin), iat, exp.
+
+  parameters:
+    CorrelationIdHeader:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: ID pelacakan lintas layanan (UUID). Jika kosong, service akan membuat baru.
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://laporfasilitas.local/errors/validation-error
+        title:
+          type: string
+          example: Invalid Request Payload
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          example: Field facility_id wajib diisi.
+        instance:
+          type: string
+          example: /tickets
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: mahasiswa1
+        password:
+          type: string
+          format: password
+          example: rahasia123
+
+    LoginResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          example: 3600
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+              example: usr-001
+            username:
+              type: string
+              example: mahasiswa1
+            role:
+              type: string
+              enum: [user, admin]
+              example: user
+
+    Facility:
+      type: object
+      properties:
+        id:
+          type: string
+          example: fac-101
+        name:
+          type: string
+          example: Proyektor Ruang Kuliah 2.1
+        location:
+          type: string
+          example: Gedung Fakultas Teknik Lt. 2
+        status:
+          type: string
+          enum: [ACTIVE, MAINTENANCE]
+          example: ACTIVE
+
+    CreateFacilityRequest:
+      type: object
+      required:
+        - name
+        - location
+      properties:
+        name:
+          type: string
+          example: AC Laboratorium Jaringan
+        location:
+          type: string
+          example: Gedung Lab Terpadu Lt. 3
+
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        facility_id:
+          type: string
+          example: fac-101
+        reporter_id:
+          type: string
+          example: usr-001
+        title:
+          type: string
+          example: Proyektor tidak menyala
+        description:
+          type: string
+          example: Lampu indikator berkedip merah dan tidak menampilkan gambar.
+        status:
+          type: string
+          enum: [OPEN, IN_PROGRESS, RESOLVED]
+          example: OPEN
+        verification_status:
+          type: string
+          enum: [VERIFIED, PENDING_VERIFICATION]
+          description: Bernilai PENDING_VERIFICATION jika facility-service sedang tidak dapat dijangkau (fallback).
+          example: VERIFIED
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateTicketRequest:
+      type: object
+      required:
+        - facility_id
+        - title
+        - description
+      properties:
+        facility_id:
+          type: string
+          example: fac-101
+        title:
+          type: string
+          example: Proyektor tidak menyala
+        description:
+          type: string
+          example: Lampu indikator berkedip merah sejak jam kuliah pagi.
+
+    UpdateTicketStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [IN_PROGRESS, RESOLVED]
+          example: RESOLVED
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        ticket_id:
+          type: string
+          format: uuid
+        recipient_id:
+          type: string
+          example: usr-001
+        message:
+          type: string
+          example: Tiket laporan fasilitas fac-101 telah selesai diperbaiki (RESOLVED).
+        created_at:
+          type: string
+          format: date-time
+
+  responses:
+    ProblemError:
+      description: Error response sesuai standar RFC 9457 Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login pengguna untuk mendapatkan token JWT
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+
+  /facilities:
+    get:
+      tags: [Facilities]
+      summary: Mengambil daftar seluruh fasilitas
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      responses:
+        '200':
+          description: Daftar fasilitas berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Facility'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+    post:
+      tags: [Facilities]
+      summary: Menambahkan fasilitas baru (Khusus role admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFacilityRequest'
+      responses:
+        '201':
+          description: Fasilitas berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Facility'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+
+  /facilities/{id}:
+    get:
+      tags: [Facilities]
+      summary: Mengambil detail fasilitas berdasarkan ID (dipakai ticket-service untuk validasi)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detail fasilitas ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Facility'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+
+  /tickets:
+    post:
+      tags: [Tickets]
+      summary: Membuat tiket laporan kerusakan baru (Khusus role user)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTicketRequest'
+      responses:
+        '201':
+          description: Tiket berhasil dibuat (VERIFIED atau PENDING_VERIFICATION saat fallback)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+    get:
+      tags: [Tickets]
+      summary: Mengambil daftar tiket (user melihat miliknya, admin melihat semua)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      responses:
+        '200':
+          description: Daftar tiket berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ticket'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+
+  /tickets/{id}:
+    get:
+      tags: [Tickets]
+      summary: Mengambil detail satu tiket berdasarkan ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detail tiket ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+
+  /tickets/{id}/status:
+    patch:
+      tags: [Tickets]
+      summary: Memperbarui status tiket dan memicu event ticket.resolved (Khusus role admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTicketStatusRequest'
+      responses:
+        '200':
+          description: Status tiket berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          $ref: '#/components/responses/ProblemError'
+        '401':
+          $ref: '#/components/responses/ProblemError'
+        '403':
+          $ref: '#/components/responses/ProblemError'
+        '404':
+          $ref: '#/components/responses/ProblemError'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Mengambil riwayat notifikasi penyelesaian tiket
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+      responses:
+        '200':
+          description: Daftar notifikasi berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+        '401':
+          $ref: '#/components/responses/ProblemError'
