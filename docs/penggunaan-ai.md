@@ -15,7 +15,16 @@ Dokumen ini mencatat penggunaan asisten AI selama proses perancangan, pengembang
 ---
 
 ## 2. Gracia (`facility-service`)
-*(Diisi oleh Gracia setelah PR `facility-service` selesai)*
+### Gracia Eka Putri Samino (`facility-service`)
+- **Peran & Lingkup:** Pengembangan microservice `facility-service` (autentikasi JWT, master data fasilitas, error handling RFC 9457, observabilitas Pino & OpenTelemetry, serta automated testing & CI).
+- **Tools AI yang Digunakan:** Gemini.
+- **Contoh Prompt & Konteks Penggunaan:**
+  - *Prompt:* "Bantu rancang skema SQLite mandiri untuk tabel `users` dan `facilities` beserta middleware autentikasi JWT dan error handler standar RFC 9457 (`application/problem+json`)."
+  - *Prompt:* "Buat skenario automated test dengan Jest dan Supertest untuk menguji `POST /auth/login`, `GET /facilities/:id`, dan pembatasan role `admin` pada `POST /facilities`."
+- **Verifikasi & Modifikasi Manual:**
+  - Menyesuaikan struktur endpoint dan tipe respons agar selaras dengan kontrak `docs/openapi.yaml`.
+  - Memastikan `JWT_SECRET` serta endpoint Jaeger OTLP (`http://jaeger:4318/v1/traces`) seragam dengan konfigurasi `compose.yaml`.
+  - Menjalankan verifikasi lokal (`npm test`, `npm run lint`, dan simulasi endpoint dengan Supertest) sebelum melakukan *push*.
 
 ## 3. Putri (`notification-service`)
 *(Diisi oleh Putri setelah PR `notification-service` selesai)*
