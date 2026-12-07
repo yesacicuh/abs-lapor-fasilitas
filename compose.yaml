@@ -1,0 +1,78 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: lapor-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.57
+    container_name: lapor-jaeger
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  ticket-service:
+    build:
+      context: ./services/ticket-service
+      dockerfile: Dockerfile
+    container_name: lapor-ticket-service
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: 3002
+      JWT_SECRET: rahasia-lapor-fasilitas-2026
+      FACILITY_SERVICE_URL: http://facility-service:3001
+      FACILITY_TIMEOUT_MS: 2500
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      DB_PATH: /app/data/tickets.db
+    volumes:
+      - ticket_data:/app/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+
+  # Aktifkan blok di bawah ini setelah PR facility-service (Gracia) & notification-service (Putri) di-merge ke main:
+  # facility-service:
+  #   build:
+  #     context: ./services/facility-service
+  #     dockerfile: Dockerfile
+  #   container_name: lapor-facility-service
+  #   ports:
+  #     - "3001:3001"
+  #   environment:
+  #     PORT: 3001
+  #     JWT_SECRET: rahasia-lapor-fasilitas-2026
+  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+
+  # notification-service:
+  #   build:
+  #     context: ./services/notification-service
+  #     dockerfile: Dockerfile
+  #   container_name: lapor-notification-service
+  #   ports:
+  #     - "3003:3003"
+  #   environment:
+  #     PORT: 3003
+  #     RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+  #   depends_on:
+  #     rabbitmq:
+  #       condition: service_healthy
+
+volumes:
+  ticket_data:
