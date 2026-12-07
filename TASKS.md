@@ -51,15 +51,15 @@
 - [ ] Pasang log JSON (`pino` + `correlation_id`) & OpenTelemetry tracing ke Jaeger
 - [ ] Tulis minimal 2–3 test otomatis (`jest` + `supertest`) & review PR anggota tim
 
-### 2. Gracia — Backend `facility-service` & Autentikasi (Service A)
-**Branch:** `feat/facility-auth` | **Folder:** `services/facility-service/`
+   ### 2. Gracia — Backend `facility-service` & Autentikasi (Service A)
+   **Branch:** `feat/facility-auth` | **Folder:** `services/facility-service/`
 
-- [ ] Sepakati payload JWT (`id`, `username`, `role`: `user` / `admin`) & skema endpoint fasilitas
-- [ ] Bangun `services/facility-service/` + SQLite (`facilities.db`) + seed data awal user & fasilitas
-- [ ] Buat endpoint `POST /auth/login` (mengembalikan token JWT)
-- [ ] Buat endpoint `GET /facilities` dan `GET /facilities/:id` (serta `POST /facilities` untuk `admin`)
-- [ ] Pasang middleware JWT, error RFC 9457, log JSON (`pino`), & OpenTelemetry tracing
-- [ ] Buat `services/facility-service/Dockerfile` & minimal 2–3 test otomatis (`jest` + `supertest`)
+   - [ ] Sepakati payload JWT (`id`, `username`, `role`: `user` / `admin`) & skema endpoint fasilitas
+   - [ ] Bangun `services/facility-service/` + SQLite (`facilities.db`) + seed data awal user & fasilitas
+   - [ ] Buat endpoint `POST /auth/login` (mengembalikan token JWT)
+   - [ ] Buat endpoint `GET /facilities` dan `GET /facilities/:id` (serta `POST /facilities` untuk `admin`)
+   - [ ] Pasang middleware JWT, error RFC 9457, log JSON (`pino`), & OpenTelemetry tracing
+   - [ ] Buat `services/facility-service/Dockerfile` & minimal 2–3 test otomatis (`jest` + `supertest`)
 
 ### 3. Putri — Backend `notification-service` (Service C), Broker, Docker, & CI
 **Branch:** `infra/docker-ci` | **Folder:** `services/notification-service/`, `compose.yaml`, & `.github/workflows/`
