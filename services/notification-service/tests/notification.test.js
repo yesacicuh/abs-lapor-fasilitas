@@ -8,7 +8,7 @@ import request from 'supertest';
 
 const { default: app } = await import('../src/app.js');
 const { processTicketResolvedEvent } = await import('../src/mq/consumer.js');
-const { default: db } = await import('../src/db/database.js');
+const { default: db, getNotifications } = await import('../src/db/database.js');
 
 after(() => {
   if (db && typeof db.close === 'function') {
@@ -39,7 +39,7 @@ describe('notification-service API & RabbitMQ Event Consumer', () => {
 
     assert.equal(duplicateResult.inserted, false);
 
-    const rows = db.prepare('SELECT * FROM notifications WHERE ticket_id = ?').all('TKT-101');
+    const rows = getNotifications({ ticket_id: 'TKT-101' });
     assert.equal(rows.length, 1);
   });
 
