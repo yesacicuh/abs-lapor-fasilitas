@@ -4,7 +4,9 @@ import { processTicketResolvedEvent } from '../src/mq/consumer.js';
 import db from '../src/db/database.js';
 
 afterAll(() => {
-  db.close();
+  if (db && typeof db.close === 'function') {
+    db.close();
+  }
 });
 
 describe('notification-service API & RabbitMQ Event Consumer', () => {
