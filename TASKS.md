@@ -64,13 +64,13 @@
 ### 3. Putri — Backend `notification-service` (Service C), Broker, Docker, & CI
 **Branch:** `infra/docker-ci` | **Folder:** `services/notification-service/`, `compose.yaml`, & `.github/workflows/`
 
-- [ ] Sepakati format event `ticket.resolved` & nama exchange/queue RabbitMQ bersama Yedida & Julia
-- [ ] Bangun `services/notification-service/` + SQLite (`notifications.db`) dengan pencegahan duplikasi (*idempotency*)
-- [ ] Buat consumer RabbitMQ untuk event `ticket.resolved` & endpoint `GET /notifications`
-- [ ] Siapkan konfigurasi terpusat log JSON (`pino` + `correlation_id`) & OpenTelemetry (Jaeger) untuk semua service
-- [ ] Buat `Dockerfile` untuk `notification-service` & `ticket-service`
-- [ ] Susun `compose.yaml` di root repo (3 service + RabbitMQ + Jaeger dalam satu `docker compose up`)
-- [ ] Buat workflow GitHub Actions `.github/workflows/ci.yml` & minimal 2–3 test otomatis (`jest` + `supertest`)
+- [x] Sepakati format event `ticket.resolved` & nama exchange/queue RabbitMQ bersama Yedida & Julia
+- [x] Bangun `services/notification-service/` + SQLite (`notifications.db`) dengan pencegahan duplikasi (*idempotency*)
+- [x] Buat consumer RabbitMQ untuk event `ticket.resolved` & endpoint `GET /notifications`
+- [x] Siapkan konfigurasi terpusat log JSON (`pino` + `correlation_id`) & OpenTelemetry (Jaeger) untuk semua service
+- [x] Buat `Dockerfile` untuk `notification-service` & `ticket-service`
+- [x] Susun `compose.yaml` di root repo (3 service + RabbitMQ + Jaeger dalam satu `docker compose up`)
+- [x] Buat workflow GitHub Actions `.github/workflows/ci.yml` & minimal 2–3 test otomatis (`jest` + `supertest`)
 
 ### 4. Julia — Kontrak API, Dokumentasi Teknis, & Evaluasi Sistem
 **Branch:** `docs/api-eval` | **Folder:** `docs/` & file dokumentasi root

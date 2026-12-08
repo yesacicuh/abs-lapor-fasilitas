@@ -13,15 +13,40 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - laporfasilitas-net
 
   jaeger:
     image: jaegertracing/all-in-one:1.57
     container_name: lapor-jaeger
     ports:
       - "16686:16686"
+      - "4317:4317"
       - "4318:4318"
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - laporfasilitas-net
+
+  facility-service:
+    build:
+      context: ./services/facility-service
+      dockerfile: Dockerfile
+    container_name: lapor-facility-service
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      NODE_ENV: production
+      JWT_SECRET: rahasia-lapor-fasilitas-2026
+      OTEL_SERVICE_NAME: facility-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    volumes:
+      - facility_data:/app/src/db
+    depends_on:
+      - jaeger
+    networks:
+      - laporfasilitas-net
 
   ticket-service:
     build:
@@ -36,6 +61,7 @@ services:
       FACILITY_SERVICE_URL: http://facility-service:3001
       FACILITY_TIMEOUT_MS: 2500
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      OTEL_SERVICE_NAME: ticket-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
       DB_PATH: /app/data/tickets.db
     volumes:
@@ -43,36 +69,45 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+      facility-service:
+        condition: service_started
       jaeger:
         condition: service_started
+    networks:
+      - laporfasilitas-net
 
-  # Aktifkan blok di bawah ini setelah PR facility-service (Gracia) & notification-service (Putri) di-merge ke main:
-  # facility-service:
-  #   build:
-  #     context: ./services/facility-service
-  #     dockerfile: Dockerfile
-  #   container_name: lapor-facility-service
-  #   ports:
-  #     - "3001:3001"
-  #   environment:
-  #     PORT: 3001
-  #     JWT_SECRET: rahasia-lapor-fasilitas-2026
-  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
-
-  # notification-service:
-  #   build:
-  #     context: ./services/notification-service
-  #     dockerfile: Dockerfile
-  #   container_name: lapor-notification-service
-  #   ports:
-  #     - "3003:3003"
-  #   environment:
-  #     PORT: 3003
-  #     RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
-  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
-  #   depends_on:
-  #     rabbitmq:
-  #       condition: service_healthy
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: lapor-notification-service
+    ports:
+      - "3003:3003"
+    environment:
+      PORT: 3003
+      NODE_ENV: production
+      DB_PATH: /app/src/db/notifications.db
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      RABBITMQ_EXCHANGE: laporfasilitas.events
+      RABBITMQ_QUEUE: notification.ticket_resolved
+      RABBITMQ_ROUTING_KEY: ticket.resolved
+      OTEL_SERVICE_NAME: notification-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    volumes:
+      - notification_data:/app/src/db
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    networks:
+      - laporfasilitas-net
 
 volumes:
+  facility_data:
   ticket_data:
+  notification_data:
+
+networks:
+  laporfasilitas-net:
+    driver: bridge
