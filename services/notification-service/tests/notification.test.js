@@ -1,10 +1,7 @@
-process.env.NODE_ENV = 'test';
-process.env.DB_PATH = ':memory:';
-
-const { default: request } = await import('supertest');
-const { default: app } = await import('../src/app.js');
-const { processTicketResolvedEvent } = await import('../src/mq/consumer.js');
-const { default: db } = await import('../src/db/database.js');
+import request from 'supertest';
+import app from '../src/app.js';
+import { processTicketResolvedEvent } from '../src/mq/consumer.js';
+import db from '../src/db/database.js';
 
 afterAll(() => {
   db.close();
