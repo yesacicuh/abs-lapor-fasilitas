@@ -26,8 +26,18 @@ Dokumen ini mencatat penggunaan asisten AI selama proses perancangan, pengembang
   - Memastikan `JWT_SECRET` serta endpoint Jaeger OTLP (`http://jaeger:4318/v1/traces`) seragam dengan konfigurasi `compose.yaml`.
   - Menjalankan verifikasi lokal (`npm test`, `npm run lint`, dan simulasi endpoint dengan Supertest) sebelum melakukan *push*.
 
-## 3. Putri (`notification-service`)
-*(Diisi oleh Putri setelah PR `notification-service` selesai)*
+## 3. Mathilda (`notification-service`)
+### Mathilda — Backend `notification-service`, Message Broker, Docker, & CI/CD
+* **AI Tool yang Digunakan:** Gemini
+* **Area Pemanfaatan AI:**
+  1. **Arsitektur & Consumer `notification-service`:** Menyusun kerangka dasar REST API Express (ES Modules), endpoint `GET /notifications` beserta filter query (`reporter_id`, `ticket_id`), dan implementasi RabbitMQ consumer (`amqplib`) untuk event `ticket.resolved` dengan mekanisme koneksi ulang otomatis (*auto-retry*).
+  2. **Database & *Idempotency*:** Merancang skema tabel SQLite dan logika pencegahan duplikasi (*idempotency*) menggunakan `INSERT OR IGNORE` pada kolom `ticket_id` serta migrasi ke `sql.js` agar kompatibel lintas sistem operasi tanpa dependensi binary native C++.
+  3. **Observabilitas & Error Handling:** Mengimplementasikan format *error response* standar RFC 9457 (`application/problem+json`), *structured JSON logging* menggunakan `pino` yang menyertakan `correlation_id`, serta konfigurasi OpenTelemetry exporter menuju Jaeger.
+  4. **Orkestrasi Container & GitHub Actions CI:** Menyusun `Dockerfile`, mengintegrasikan 5 layanan utama (`facility-service`, `ticket-service`, `notification-service`, `rabbitmq`, dan `jaeger`) di dalam `compose.yaml`, serta menulis skrip pengujian otomatis menggunakan `node:test` dan `supertest` pada `.github/workflows/ci.yml`.
+* **Verifikasi & Modifikasi Mandiri:**
+  * Menyelaraskan konfigurasi `.env.example`, `JWT_SECRET`, port, serta kontrak event RabbitMQ bersama anggota tim pengembang `facility-service` dan `ticket-service`.
+  * Melakukan *debugging* dan perbaikan mandiri atas kendala *segmentation fault* (exit code `139`) di runner Linux GitHub Actions dengan mengganti `better-sqlite3` + Jest menjadi `sql.js` + `node --test`, serta membersihkan artefak runtime SQLite (`.db-shm`, `.db-wal`) dari tracking Git.
+  * Memverifikasi secara langsung hasil eksekusi `npm run lint`, 4/4 skenario `npm test` (penyimpanan event, *idempotency*, filter `GET /notifications`, dan RFC 9457 404), serta kelulusan status pengecekan di GitHub Actions CI.
 
 ## 4. Julia (Kontrak OpenAPI, AsyncAPI & Dokumentasi)
 *(Diisi oleh Julia setelah PR dokumentasi selesai)*
