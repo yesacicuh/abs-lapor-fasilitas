@@ -6,7 +6,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "jest --runInBand",
+    "test": "node --test tests/*.test.js",
     "lint": "eslint src tests"
   },
   "dependencies": {

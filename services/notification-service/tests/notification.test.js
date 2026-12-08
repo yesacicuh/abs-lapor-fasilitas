@@ -1,9 +1,16 @@
-import request from 'supertest';
-import app from '../src/app.js';
-import { processTicketResolvedEvent } from '../src/mq/consumer.js';
-import db from '../src/db/database.js';
+process.env.NODE_ENV = 'test';
+process.env.DB_PATH = ':memory:';
+process.env.OTEL_SDK_DISABLED = 'true';
 
-afterAll(() => {
+import { describe, it, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+
+const { default: app } = await import('../src/app.js');
+const { processTicketResolvedEvent } = await import('../src/mq/consumer.js');
+const { default: db } = await import('../src/db/database.js');
+
+after(() => {
   if (db && typeof db.close === 'function') {
     db.close();
   }
@@ -19,24 +26,24 @@ describe('notification-service API & RabbitMQ Event Consumer', () => {
     correlation_id: 'corr-test-101',
   };
 
-  test('1. Menyimpan notifikasi baru saat menerima event ticket.resolved', () => {
+  it('1. Menyimpan notifikasi baru saat menerima event ticket.resolved', () => {
     const result = processTicketResolvedEvent(sampleEvent);
 
-    expect(result.inserted).toBe(true);
-    expect(result.ticket_id).toBe('TKT-101');
-    expect(result.correlation_id).toBe('corr-test-101');
+    assert.equal(result.inserted, true);
+    assert.equal(result.ticket_id, 'TKT-101');
+    assert.equal(result.correlation_id, 'corr-test-101');
   });
 
-  test('2. Mencegah duplikasi (idempotency) ketika ticket_id yang sama dikirim dua kali', () => {
+  it('2. Mencegah duplikasi (idempotency) ketika ticket_id yang sama dikirim dua kali', () => {
     const duplicateResult = processTicketResolvedEvent(sampleEvent);
 
-    expect(duplicateResult.inserted).toBe(false);
+    assert.equal(duplicateResult.inserted, false);
 
     const rows = db.prepare('SELECT * FROM notifications WHERE ticket_id = ?').all('TKT-101');
-    expect(rows).toHaveLength(1);
+    assert.equal(rows.length, 1);
   });
 
-  test('3. GET /notifications mengembalikan daftar notifikasi & mendukung filter reporter_id', async () => {
+  it('3. GET /notifications mengembalikan daftar notifikasi & mendukung filter reporter_id', async () => {
     processTicketResolvedEvent({
       event: 'ticket.resolved',
       ticket_id: 'TKT-102',
@@ -46,25 +53,23 @@ describe('notification-service API & RabbitMQ Event Consumer', () => {
     });
 
     const resAll = await request(app).get('/notifications');
-    expect(resAll.status).toBe(200);
-    expect(resAll.body.total).toBe(2);
-    expect(resAll.headers['x-correlation-id']).toBeDefined();
+    assert.equal(resAll.status, 200);
+    assert.equal(resAll.body.total, 2);
+    assert.ok(resAll.headers['x-correlation-id']);
 
     const resFiltered = await request(app).get('/notifications?reporter_id=USR-202');
-    expect(resFiltered.status).toBe(200);
-    expect(resFiltered.body.total).toBe(1);
-    expect(resFiltered.body.data[0].ticket_id).toBe('TKT-101');
+    assert.equal(resFiltered.status, 200);
+    assert.equal(resFiltered.body.total, 1);
+    assert.equal(resFiltered.body.data[0].ticket_id, 'TKT-101');
   });
 
-  test('4. Mengembalikan format error RFC 9457 (application/problem+json) untuk route tidak ditemukan', async () => {
+  it('4. Mengembalikan format error RFC 9457 (application/problem+json) untuk route tidak ditemukan', async () => {
     const res = await request(app).get('/endpoint-tidak-ada');
 
-    expect(res.status).toBe(404);
-    expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
-    expect(res.body).toMatchObject({
-      status: 404,
-      title: 'Resource Not Found',
-      instance: '/endpoint-tidak-ada',
-    });
+    assert.equal(res.status, 404);
+    assert.match(res.headers['content-type'], /application\/problem\+json/);
+    assert.equal(res.body.status, 404);
+    assert.equal(res.body.title, 'Resource Not Found');
+    assert.equal(res.body.instance, '/endpoint-tidak-ada');
   });
 });
