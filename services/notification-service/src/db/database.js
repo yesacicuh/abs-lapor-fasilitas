@@ -1,17 +1,26 @@
-import Database from 'better-sqlite3';
+import initSqlJs from 'sql.js';
 import path from 'node:path';
 import fs from 'node:fs';
 
 const dbPath = process.env.DB_PATH || path.resolve('src/db/notifications.db');
+const SQL = await initSqlJs();
 
-if (dbPath !== ':memory:') {
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+let db;
+if (dbPath !== ':memory:' && fs.existsSync(dbPath)) {
+  const fileBuffer = fs.readFileSync(dbPath);
+  db = new SQL.Database(fileBuffer);
+} else {
+  db = new SQL.Database();
 }
 
-const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
+function persistDb() {
+  if (dbPath !== ':memory:') {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    fs.writeFileSync(dbPath, Buffer.from(db.export()));
+  }
+}
 
-db.exec(`
+db.run(`
   CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     ticket_id TEXT NOT NULL UNIQUE,
@@ -22,6 +31,7 @@ db.exec(`
     created_at TEXT NOT NULL
   );
 `);
+persistDb();
 
 export function saveNotificationIdempotent({
   id,
@@ -32,44 +42,54 @@ export function saveNotificationIdempotent({
   correlation_id,
   created_at,
 }) {
-  const stmt = db.prepare(`
-    INSERT OR IGNORE INTO notifications (
+  db.run(
+    `INSERT OR IGNORE INTO notifications (
       id, ticket_id, facility_id, reporter_id, message, correlation_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const result = stmt.run(
-    id,
-    ticket_id,
-    facility_id,
-    reporter_id,
-    message,
-    correlation_id || null,
-    created_at || new Date().toISOString()
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      ticket_id,
+      facility_id,
+      reporter_id,
+      message,
+      correlation_id || null,
+      created_at || new Date().toISOString(),
+    ]
   );
 
-  return {
-    inserted: result.changes > 0,
-  };
+  const inserted = db.getRowsModified() > 0;
+  if (inserted) {
+    persistDb();
+  }
+
+  return { inserted };
 }
 
 export function getNotifications({ reporter_id, ticket_id } = {}) {
+  let query = 'SELECT * FROM notifications';
+  const params = [];
+
   if (reporter_id && ticket_id) {
-    return db
-      .prepare('SELECT * FROM notifications WHERE reporter_id = ? AND ticket_id = ? ORDER BY created_at DESC')
-      .all(reporter_id, ticket_id);
+    query += ' WHERE reporter_id = ? AND ticket_id = ?';
+    params.push(reporter_id, ticket_id);
+  } else if (reporter_id) {
+    query += ' WHERE reporter_id = ?';
+    params.push(reporter_id);
+  } else if (ticket_id) {
+    query += ' WHERE ticket_id = ?';
+    params.push(ticket_id);
   }
-  if (reporter_id) {
-    return db
-      .prepare('SELECT * FROM notifications WHERE reporter_id = ? ORDER BY created_at DESC')
-      .all(reporter_id);
+
+  query += ' ORDER BY created_at DESC';
+
+  const stmt = db.prepare(query);
+  stmt.bind(params);
+  const rows = [];
+  while (stmt.step()) {
+    rows.push(stmt.getAsObject());
   }
-  if (ticket_id) {
-    return db
-      .prepare('SELECT * FROM notifications WHERE ticket_id = ? ORDER BY created_at DESC')
-      .all(ticket_id);
-  }
-  return db.prepare('SELECT * FROM notifications ORDER BY created_at DESC').all();
+  stmt.free();
+  return rows;
 }
 
 export default db;
