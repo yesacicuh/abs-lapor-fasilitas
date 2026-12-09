@@ -39,5 +39,12 @@ Dokumen ini mencatat penggunaan asisten AI selama proses perancangan, pengembang
   * Melakukan *debugging* dan perbaikan mandiri atas kendala *segmentation fault* (exit code `139`) di runner Linux GitHub Actions dengan mengganti `better-sqlite3` + Jest menjadi `sql.js` + `node --test`, serta membersihkan artefak runtime SQLite (`.db-shm`, `.db-wal`) dari tracking Git.
   * Memverifikasi secara langsung hasil eksekusi `npm run lint`, 4/4 skenario `npm test` (penyimpanan event, *idempotency*, filter `GET /notifications`, dan RFC 9457 404), serta kelulusan status pengecekan di GitHub Actions CI.
 
-## 4. Julia (Kontrak OpenAPI, AsyncAPI & Dokumentasi)
-*(Diisi oleh Julia setelah PR dokumentasi selesai)*
+## 4. Julia (Kontrak OpenAPI, AsyncAPI, & Dokumentasi Sistem)
+- **Peran & Lingkup:** Penyusunan kontrak API (`docs/api/openapi.yaml` & `docs/api/asyncapi.yaml`), dokumentasi utama (`README.md`, `docs/quickstart.md`, `docs/errors.md`, `CHANGELOG.md`), pengujian End-to-End, serta analisis evaluasi arsitektur (`docs/evaluasi.md`).
+- **Tools AI yang Digunakan:** Gemini.
+- **Contoh Prompt & Konteks Penggunaan:**
+  - *Prompt:* "Susun spesifikasi OpenAPI 3.0.3 (`docs/api/openapi.yaml`) untuk seluruh endpoint `facility-service`, `ticket-service`, dan `notification-service` lengkap dengan skema keamanan JWT Bearer dan error RFC 9457 (`application/problem+json`)."
+  - *Prompt:* "Buat spesifikasi AsyncAPI 2.6.0 (`docs/api/asyncapi.yaml`) untuk broker RabbitMQ dan event `ticket.resolved` yang selaras dengan implementasi `notification-service`."
+- **Verifikasi & Modifikasi Manual:**
+  - Menyelaraskan nama exchange (`laporfasilitas.events`) dan antrean (`notification.ticket_resolved`) agar cocok dengan kode `services/notification-service/src/mq/consumer.js`.
+  - Memvalidasi seluruh contoh request/respons dan ketahanan *circuit breaker* melalui pengujian E2E pada Docker Compose serta mendokumentasikan hasilnya pada `docs/evaluasi.md` dan `docs/bukti/`.
