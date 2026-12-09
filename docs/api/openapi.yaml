@@ -23,6 +23,8 @@ tags:
     description: Manajemen tiket laporan kerusakan (ticket-service)
   - name: Notifications
     description: Riwayat notifikasi penyelesaian tiket (notification-service)
+  - name: Health
+    description: Pemeriksaan kesehatan layanan (Healthcheck)
 
 components:
   securitySchemes:
@@ -31,7 +33,7 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: >
-        Token JWT HS256 dengan klaim payload: sub, username, role (user | admin), iat, exp.
+        Token JWT HS256 dengan klaim payload: sub (atau id), username, role (user | admin), iat, exp.
 
   parameters:
     CorrelationIdHeader:
@@ -207,18 +209,22 @@ components:
         id:
           type: string
           format: uuid
-        event_id:
-          type: string
-          format: uuid
         ticket_id:
           type: string
           format: uuid
-        recipient_id:
+        facility_id:
+          type: string
+          example: fac-101
+        reporter_id:
           type: string
           example: usr-001
         message:
           type: string
           example: Tiket laporan fasilitas fac-101 telah selesai diperbaiki (RESOLVED).
+        correlation_id:
+          type: string
+          format: uuid
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -439,10 +445,22 @@ paths:
     get:
       tags: [Notifications]
       summary: Mengambil riwayat notifikasi penyelesaian tiket
-      security:
-        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/CorrelationIdHeader'
+        - name: reporter_id
+          in: query
+          required: false
+          description: Filter notifikasi berdasarkan ID pelapor
+          schema:
+            type: string
+            example: usr-001
+        - name: ticket_id
+          in: query
+          required: false
+          description: Filter notifikasi berdasarkan ID tiket
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: Daftar notifikasi berhasil diambil
@@ -454,3 +472,25 @@ paths:
                   $ref: '#/components/schemas/Notification'
         '401':
           $ref: '#/components/responses/ProblemError'
+
+  /health:
+    get:
+      tags: [Health]
+      summary: Pemeriksaan kesehatan operasional service
+      responses:
+        '200':
+          description: Service berjalan normal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: notification-service
+                  timestamp:
+                    type: string
+                    format: date-time

@@ -1,0 +1,120 @@
+asyncapi: 2.6.0
+info:
+  title: LaporFasilitas Event-Driven API
+  version: 1.0.0
+  description: >
+    Kontrak komunikasi asinkron berbasis AMQP (RabbitMQ) antara ticket-service
+    (Publisher) dan notification-service (Consumer) untuk event penyelesaian tiket.
+
+servers:
+  rabbitmq-docker:
+    url: rabbitmq:5672
+    protocol: amqp
+    description: Broker RabbitMQ internal di jaringan Docker Compose
+  rabbitmq-local:
+    url: localhost:5672
+    protocol: amqp
+    description: Broker RabbitMQ untuk pengembangan dan pengujian lokal
+
+defaultContentType: application/json
+
+channels:
+  laporfasilitas.events/ticket.resolved:
+    description: >
+      Channel pengiriman event ketika status tiket diperbarui menjadi RESOLVED
+      melalui endpoint PATCH /tickets/{id}/status pada ticket-service.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: laporfasilitas.events
+          type: topic
+          durable: true
+          autoDelete: false
+        queue:
+          name: notification.ticket_resolved
+          durable: true
+          exclusive: false
+          autoDelete: false
+        bindingVersion: 0.2.0
+    publish:
+      operationId: publishTicketResolved
+      summary: Diterbitkan oleh ticket-service saat status tiket berubah menjadi RESOLVED
+      bindings:
+        amqp:
+          deliveryMode: 2
+          mandatory: false
+          bindingVersion: 0.2.0
+      message:
+        $ref: '#/components/messages/TicketResolvedEvent'
+    subscribe:
+      operationId: consumeTicketResolved
+      summary: Dikonsumsi secara idempoten oleh notification-service (deduplikasi berdasarkan ticket_id)
+      bindings:
+        amqp:
+          ack: true
+          bindingVersion: 0.2.0
+      message:
+        $ref: '#/components/messages/TicketResolvedEvent'
+
+components:
+  messages:
+    TicketResolvedEvent:
+      name: TicketResolvedEvent
+      title: Event Tiket Selesai Ditangani (ticket.resolved)
+      summary: Payload notifikasi saat tiket fasilitas mencapai status RESOLVED
+      contentType: application/json
+      headers:
+        type: object
+        properties:
+          x-correlation-id:
+            type: string
+            format: uuid
+            description: ID pelacakan lintas layanan untuk menyambungkan trace OpenTelemetry/Jaeger.
+      payload:
+        $ref: '#/components/schemas/TicketResolvedPayload'
+      examples:
+        - name: ContohEventTicketResolved
+          summary: Contoh payload saat tiket proyektor selesai diperbaiki
+          payload:
+            event: ticket.resolved
+            ticket_id: 550e8400-e29b-41d4-a716-446655440000
+            facility_id: fac-101
+            reporter_id: usr-001
+            resolved_at: '2026-12-08T12:45:00.000Z'
+            correlation_id: 7f3c9a12-4b8e-4d1a-9c2f-1a2b3c4d5e6f
+
+  schemas:
+    TicketResolvedPayload:
+      type: object
+      required:
+        - event
+        - ticket_id
+        - facility_id
+        - reporter_id
+        - resolved_at
+        - correlation_id
+      properties:
+        event:
+          type: string
+          const: ticket.resolved
+          example: ticket.resolved
+        ticket_id:
+          type: string
+          format: uuid
+          description: Kunci unik yang dipakai notification-service untuk mencegah duplikasi data (idempotency).
+          example: 550e8400-e29b-41d4-a716-446655440000
+        facility_id:
+          type: string
+          example: fac-101
+        reporter_id:
+          type: string
+          example: usr-001
+        resolved_at:
+          type: string
+          format: date-time
+          example: '2026-12-08T12:45:00.000Z'
+        correlation_id:
+          type: string
+          format: uuid
+          example: 7f3c9a12-4b8e-4d1a-9c2f-1a2b3c4d5e6f
